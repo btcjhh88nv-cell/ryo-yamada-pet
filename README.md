@@ -26,6 +26,7 @@ Q 版山田凉，自制的《孤独摇滚！》桌面伙伴。待机时低头弹
 每帧时长（毫秒）：`idle` 1680 / 660 / 660 / 840 / 840 / 1920，`running-right` 与 `running-left` 120 × 7 + 220，`waving` 140 × 3 + 280，`hover` 140 × 4 + 280，`failed` 140 × 7 + 240，`waiting` 150 × 5 + 260，`running` 120 × 5 + 220，`review` 150 × 5 + 280，视线两行各 120 × 8。
 
 第 4 行在 MiniMax Pet 的 v2 规范里是「跳跃」，本仓库放的是自己的悬停动画，所以插件触发跳跃或悬停时播放的都是这段比心摸头。`python tools/pet.py preview` 会把这 9 组动作和 16 个视线方向渲染成 GIF（视线合成一个 `look-around.gif`）。其他客户端（例如 ChatGPT 桌面端）的触发条件由客户端自己决定，仓库里没有对应实现。
+
 ## 安装到 ChatGPT 桌面端
 
 将 `pet.json` 和 `spritesheet.png` 一起放进本地 Codex 数据目录的 `pets/ryo-yamada/`。Windows 上的默认目录是 `%USERPROFILE%\.codex\pets\ryo-yamada\`。如果设置过 `CODEX_HOME`，用该目录下的 `pets`。然后打开 **设置 → 智能伙伴（Pets）**，刷新列表，选择「山田凉」。
