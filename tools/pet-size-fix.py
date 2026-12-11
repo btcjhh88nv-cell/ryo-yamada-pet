@@ -8,6 +8,7 @@ Usage:
   python pet-size-fix.py                 diagnose + repair with the saved size
   python pet-size-fix.py --size large    repair and switch the desk size
   python pet-size-fix.py --dry-run       print the plan without changing anything
+  python pet-size-fix.py --data-dir <path>  non-default MiniMax data directory
 """
 
 import argparse
@@ -72,9 +73,9 @@ def window_rect(hwnd):
     return rect
 
 
-def preferences_path():
-    data_dir = os.environ.get('MINIMAX_DATA_DIR') or os.path.join(os.path.expanduser('~'), '.minimax')
-    return os.path.join(data_dir, 'v2', 'plugin-data', 'liveboards', 'minimax-pet', 'preferences.json')
+def preferences_path(data_dir=None):
+    base = data_dir or os.environ.get('MINIMAX_DATA_DIR') or os.path.join(os.path.expanduser('~'), '.minimax')
+    return os.path.join(base, 'v2', 'plugin-data', 'liveboards', 'minimax-pet', 'preferences.json')
 
 
 def read_preferences(path):
@@ -111,9 +112,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--size', choices=sorted(SCALES), help='desk size to apply')
     parser.add_argument('--dry-run', action='store_true')
+    parser.add_argument('--data-dir',
+                        help='MiniMax data directory (default: $MINIMAX_DATA_DIR or ~/.minimax)')
     args = parser.parse_args()
 
-    path = preferences_path()
+    path = preferences_path(args.data_dir)
+    if not os.path.exists(path):
+        print('preferences not found:', path)
+        print('pass --data-dir to point at your MiniMax data directory')
+        return 1
     prefs = read_preferences(path)
     saved_scale = prefs.get('scale', 0.75)
     scale = SCALES[args.size] if args.size else saved_scale
@@ -135,7 +142,9 @@ def main():
     for hwnd, rect in windows:
         print('live window   :', (rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top),
               'right edge', rect.right, 'bottom edge', rect.bottom)
-        broken = (rect.right - rect.left != DESK_WIDTH or rect.bottom - rect.top != height
+        # The host rounds window bounds by a pixel or two; that is not broken.
+        broken = (abs(rect.right - rect.left - DESK_WIDTH) > 2
+                  or abs(rect.bottom - rect.top - height) > 2
                   or rect.left < left or rect.top < top or rect.right > right or rect.bottom > bottom)
         print('state         :', 'BROKEN geometry' if broken else 'in sync')
         if args.dry_run:
