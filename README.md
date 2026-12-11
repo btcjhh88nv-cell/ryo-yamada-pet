@@ -40,7 +40,8 @@ python tools/pet-boundary.py --once        # 只检查一次
 python tools/pet-size-fix.py --size large  # 修复几何并切到大
 ```
 
-`pet-boundary.py` 需要随系统启动才会一直生效：把一个指向 `pythonw.exe` 的快捷方式放进 Windows 启动文件夹，参数填脚本路径即可。两个脚本都从 `%USERPROFILE%\.minimax\v2\plugin-data\liveboards\minimax-pet\preferences.json` 读取当前尺寸偏好，数据目录不在默认位置时需要改脚本顶部的 `PREFS_PATH`。
+`pet-boundary.py` 需要随系统启动才会一直生效：把一个指向 `pythonw.exe` 的快捷方式放进 Windows 启动文件夹，参数填脚本路径即可。两个脚本都从 `%USERPROFILE%\.minimax\v2\plugin-data\liveboards\minimax-pet\preferences.json` 读取当前尺寸偏好。数据目录不在默认位置时，给脚本传 `--data-dir <目录>` 或设置环境变量 `MINIMAX_DATA_DIR` 即可。读不到偏好文件时脚本不会猜尺寸：`pet-boundary.py` 待命、不动窗口，`pet-size-fix.py` 报错退出。
+
 ## 素材和工具
 
 - `pet.json` 是本地安装配置，指向 v2 的 `spritesheet.png`。
