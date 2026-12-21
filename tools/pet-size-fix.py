@@ -82,9 +82,11 @@ def read_preferences(path):
     try:
         with open(path, encoding='utf-8') as handle:
             body = json.load(handle)
-        return body.get('preferences', {})
     except (OSError, ValueError):
-        return {}
+        return None
+
+    prefs = body.get('preferences') if isinstance(body, dict) else None
+    return prefs if isinstance(prefs, dict) else None
 
 
 def write_scale(path, scale):
@@ -122,7 +124,10 @@ def main():
         print('pass --data-dir to point at your MiniMax data directory')
         return 1
     prefs = read_preferences(path)
-    saved_scale = prefs.get('scale', 0.75)
+    saved_scale = prefs.get('scale') if prefs is not None else None
+    if type(saved_scale) not in (int, float) or saved_scale not in SCALES.values():
+        print('preferences unreadable or invalid scale:', path)
+        return 1
     scale = SCALES[args.size] if args.size else saved_scale
     height = desk_height(scale)
     left, top, right, bottom = work_area()

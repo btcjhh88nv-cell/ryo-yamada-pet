@@ -154,21 +154,23 @@ def place_window(hwnd, x, y, width, height):
 
 
 def read_scale():
-    """Current desk size, or None when the preferences file is unreadable."""
+    """Current desk size, or None when no valid scale is available."""
     global _scale_cache, _scale_stamp
     try:
-        stamp = os.path.getmtime(PREFS_PATH)
-    except OSError:
+        stat = os.stat(PREFS_PATH)
+        stamp = (PREFS_PATH, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        if _scale_stamp == stamp:
+            return _scale_cache
+        with open(PREFS_PATH, encoding='utf-8') as handle:
+            body = json.load(handle)
+    except (OSError, ValueError):
+        _scale_cache = _scale_stamp = None
         return None
-    if _scale_stamp != stamp:
-        try:
-            with open(PREFS_PATH, encoding='utf-8') as handle:
-                value = json.load(handle).get('preferences', {}).get('scale')
-        except (OSError, ValueError):
-            return None
-        if value in SCALES:
-            _scale_cache = value
-        _scale_stamp = stamp
+
+    prefs = body.get('preferences') if isinstance(body, dict) else None
+    value = prefs.get('scale') if isinstance(prefs, dict) else None
+    _scale_cache = value if type(value) in (int, float) and value in SCALES else None
+    _scale_stamp = stamp
     return _scale_cache
 
 
