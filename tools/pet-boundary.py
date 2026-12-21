@@ -19,6 +19,7 @@ Usage:
   python pet-boundary.py            # run the watcher
   python pet-boundary.py --once     # single check
   python pet-boundary.py --interval 0.15
+  python pet-boundary.py --data-dir <path>   # non-default MiniMax data directory
 """
 
 import argparse
@@ -41,9 +42,16 @@ DRAG_POLL_SECONDS = 0.02
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 LOG_PATH = os.path.join(BASE, 'pet-boundary.log')
-PREFS_PATH = os.path.join(os.path.expanduser('~'), '.minimax', 'v2', 'plugin-data',
-                           'liveboards', 'minimax-pet', 'preferences.json')
 MAX_LOG_BYTES = 512 * 1024
+
+
+def preferences_path(data_dir=None):
+    """Path of the plugin preferences file inside a MiniMax data directory."""
+    base = data_dir or os.environ.get('MINIMAX_DATA_DIR') or os.path.join(os.path.expanduser('~'), '.minimax')
+    return os.path.join(base, 'v2', 'plugin-data', 'liveboards', 'minimax-pet', 'preferences.json')
+
+
+PREFS_PATH = preferences_path()
 
 user32 = ctypes.windll.user32
 
@@ -61,7 +69,7 @@ class MONITORINFO(ctypes.Structure):
     _fields_ = [('cbSize', wintypes.DWORD), ('rcMonitor', RECT), ('rcWork', RECT),
                 ('dwFlags', wintypes.DWORD)]
 
-_scale_cache = 0.75
+_scale_cache = None
 _scale_stamp = None
 _state = {}
 
@@ -146,20 +154,23 @@ def place_window(hwnd, x, y, width, height):
 
 
 def read_scale():
+    """Current desk size, or None when no valid scale is available."""
     global _scale_cache, _scale_stamp
     try:
-        stamp = os.path.getmtime(PREFS_PATH)
-    except OSError:
-        return _scale_cache
-    if _scale_stamp != stamp:
-        try:
-            with open(PREFS_PATH, encoding='utf-8') as handle:
-                value = json.load(handle).get('preferences', {}).get('scale', _scale_cache)
-            if value in SCALES:
-                _scale_cache = value
-            _scale_stamp = stamp
-        except (OSError, ValueError):
-            pass
+        stat = os.stat(PREFS_PATH)
+        stamp = (PREFS_PATH, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        if _scale_stamp == stamp:
+            return _scale_cache
+        with open(PREFS_PATH, encoding='utf-8') as handle:
+            body = json.load(handle)
+    except (OSError, ValueError):
+        _scale_cache = _scale_stamp = None
+        return None
+
+    prefs = body.get('preferences') if isinstance(body, dict) else None
+    value = prefs.get('scale') if isinstance(prefs, dict) else None
+    _scale_cache = value if type(value) in (int, float) and value in SCALES else None
+    _scale_stamp = stamp
     return _scale_cache
 
 
@@ -181,6 +192,12 @@ def enforce(hwnd):
     width, height = right - left, bottom - top
     scale = read_scale()
     state = _state.setdefault(hwnd, {})
+    if scale is None:
+        # A wrong --data-dir must never guess a size and reshape the window.
+        if not state.get('warned'):
+            state['warned'] = True
+            log('preferences unreadable at %s; standing by' % PREFS_PATH)
+        return None
     now = time.monotonic()
 
     cursor = cursor_position()
@@ -263,11 +280,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--once', action='store_true')
     parser.add_argument('--interval', type=float, default=0.15)
+    parser.add_argument('--data-dir',
+                        help='MiniMax data directory (default: $MINIMAX_DATA_DIR or ~/.minimax)')
     args = parser.parse_args()
+
+    global PREFS_PATH
+    PREFS_PATH = preferences_path(args.data_dir)
 
     if args.once:
         results = check()
-        if not results:
+        if read_scale() is None:
+            print('standing by: preferences unreadable at', PREFS_PATH)
+        elif not results:
             print('inside bounds')
         for action, before, after in results:
             print(action, before, '->', after)
